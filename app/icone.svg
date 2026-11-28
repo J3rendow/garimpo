@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Ícone do garimpo: barco cujo mastro é o cabo de uma picareta. -->
+  <defs>
+    <radialGradient id="fundo" cx="50%" cy="42%" r="70%">
+      <stop offset="0" stop-color="#1c2230"/>
+      <stop offset="1" stop-color="#0f1115"/>
+    </radialGradient>
+    <linearGradient id="casco" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f7d774"/>
+      <stop offset="1" stop-color="#c8901e"/>
+    </linearGradient>
+    <linearGradient id="vela" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8cc4ff"/>
+      <stop offset="1" stop-color="#3d86d6"/>
+    </linearGradient>
+    <linearGradient id="aco" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#eef2f8"/>
+      <stop offset="1" stop-color="#9aa6b8"/>
+    </linearGradient>
+    <linearGradient id="cabo" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#8a5a2b"/>
+      <stop offset="0.5" stop-color="#b98149"/>
+      <stop offset="1" stop-color="#7a4e24"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1024" height="1024" fill="url(#fundo)"/>
+
+  <g transform="translate(0 36)">
+    <!-- vela grande (à direita do mastro) e bujarrona (à esquerda) -->
+    <path d="M532 352 L532 598 L716 598 Q640 470 532 352 Z" fill="url(#vela)"/>
+    <path d="M492 392 L492 598 L366 598 Q430 500 492 392 Z" fill="#cfe6ff" opacity="0.9"/>
+
+    <!-- mastro = cabo da picareta -->
+    <rect x="492" y="286" width="40" height="330" rx="14" fill="url(#cabo)"/>
+
+    <!-- cabeça da picareta, fazendo a verga -->
+    <path d="M330 368
+             C 380 292, 452 262, 512 262
+             C 572 262, 644 292, 694 368
+             C 640 322, 580 304, 512 304
+             C 444 304, 384 322, 330 368 Z"
+          fill="url(#aco)" stroke="#6f7a8c" stroke-width="6" stroke-linejoin="round"/>
+    <!-- encaixe do cabo na cabeça -->
+    <rect x="482" y="248" width="60" height="70" rx="12" fill="url(#aco)" stroke="#6f7a8c" stroke-width="6"/>
+
+    <!-- casco dourado -->
+    <path d="M262 600 L762 600 Q744 668 690 706 L334 706 Q280 668 262 600 Z" fill="url(#casco)"/>
+    <path d="M262 600 L762 600 L756 622 L268 622 Z" fill="#fff3c4" opacity="0.55"/>
+    <!-- pepita na proa -->
+    <path d="M640 640 l22 -10 l20 12 l-4 22 l-24 8 l-18 -14 Z" fill="#fff3c4" opacity="0.8"/>
+
+    <!-- água -->
+    <path d="M232 744 Q290 716 348 744 T464 744 T580 744 T696 744 T812 744" fill="none" stroke="#5aa9ff" stroke-width="18" stroke-linecap="round" opacity="0.9"/>
+    <path d="M300 790 Q352 766 404 790 T508 790 T612 790 T716 790" fill="none" stroke="#5aa9ff" stroke-width="14" stroke-linecap="round" opacity="0.45"/>
+  </g>
+</svg>

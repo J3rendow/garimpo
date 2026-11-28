@@ -1,0 +1,25 @@
+[package]
+name = "garimpo-sentinela"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# Só compila para Linux: roda no contêiner, sem rede.
+[dependencies]
+garimpo-comum = { path = "../comum" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+hex = { workspace = true }
+infer = "0.16"
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+anyhow = { workspace = true }
+libc = "0.2"
+getrandom = "0.2"
+# Regras YARA em Rust puro (VirusTotal), além do ClamAV.
+yara-x = "1"
+# Só o índice dos compactados: nada é extraído. Versão exata porque o
+# ZipIterable (índice lido item a item, memória constante) é API "unstable".
+zip = { version = "=9.9.0", default-features = false }
+sevenz-rust2 = { version = "0.27", default-features = false }

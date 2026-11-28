@@ -1,0 +1,301 @@
+# garimpo: busca e download de torrent com quarentena.
+#
+# Quem fala com a internet não abre arquivo; quem abre arquivo não tem rede.
+#
+#   internet ── VPN (gluetun) ── qbittorrent, prowlarr, sonda   rede: saida + interna
+#   celular ── tailscale ── porteiro ── api ── gluetun           api só em redes internas
+#   sentinela + clamav                                           network_mode: none
+#   clamav-atualiza                                              só baixa assinaturas
+#
+# Os serviços de torrent não sobem sozinhos (restart: "no"): quem liga é a
+# guarda do Windows (ops/garimpo.ps1), depois de conferir as VPNs de trabalho.
+
+name: garimpo
+
+x-endurecido: &endurecido
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+x-log: &log
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+services:
+  # Acerta dono e permissão dos volumes antes de tudo. Roda e sai.
+  preparo:
+    image: garimpo/sentinela:local
+    build: { context: ./servicos, target: sentinela }
+    user: "0:0"
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        chown 1500:1500 /quarentena && chmod 2775 /quarentena
+        chown 10002:1500 /fila && chmod 2770 /fila
+        chown 10001:1500 /relatorios && chmod 2755 /relatorios
+        chown 10001:1500 /prisao && chmod 2700 /prisao
+        chown 10002:1500 /dados && chmod 2700 /dados
+        chown 1000:1000 /socket && chmod 2750 /socket
+    network_mode: none
+    cap_drop: [ALL]
+    cap_add: [CHOWN, FOWNER, DAC_OVERRIDE]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    volumes:
+      - ${QUARENTENA_DIR:-quarentena}:/quarentena
+      - fila:/fila
+      - relatorios:/relatorios
+      - prisao:/prisao
+      - dados-api:/dados
+      - clamav-socket:/socket
+
+  # ---------- lado da internet (só sobe com a VPN) ----------
+
+  gluetun:
+    image: qmcgaw/gluetun:v3.41.3@sha256:fa19cc76b2af13d57a8d3dc3066f2ada061b1c761b8aecf989b3877c0486e027
+    <<: *log
+    cap_add: [NET_ADMIN]
+    devices: ["/dev/net/tun:/dev/net/tun"]
+    environment:
+      TZ: America/Sao_Paulo
+      VPN_SERVICE_PROVIDER: ${VPN_PROVEDOR:-protonvpn}
+      VPN_TYPE: wireguard
+      SERVER_COUNTRIES: ${VPN_PAISES:-Switzerland,Netherlands}
+      PORT_FORWARD_ONLY: ${VPN_SO_COM_PORTA:-on}
+      VPN_PORT_FORWARDING: ${VPN_PORTA:-on}
+      WIREGUARD_ADDRESSES: ${VPN_ENDERECO:-}
+      # Acesso das outras redes do Docker às portas do qBittorrent, do Prowlarr e da sonda.
+      FIREWALL_INPUT_PORTS: "8080,9696,8091"
+      # Nenhuma rede local liberada: o torrent não alcança a sua LAN.
+      FIREWALL_OUTBOUND_SUBNETS: ""
+      DNS_UPSTREAM_RESOLVER_TYPE: DoT
+      BLOCK_MALICIOUS: "on"
+      HTTP_CONTROL_SERVER_ADDRESS: "127.0.0.1:8000"
+      HTTPPROXY: "off"
+      SHADOWSOCKS: "off"
+      UPDATER_PERIOD: 24h
+    secrets: [wireguard_private_key]
+    volumes:
+      - gluetun-dados:/gluetun
+      - gluetun-estado:/tmp/gluetun
+    networks: [saida, interna]
+    ports:
+      # Interfaces de administração, só no próprio PC.
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:9696:9696"
+    restart: "no"
+
+  qbittorrent:
+    image: lscr.io/linuxserver/qbittorrent:5.3.1@sha256:1fa2f9692501f27ce51c4fffd771d63ec38f1163cb648941c324344b7c5a3915
+    <<: *log
+    network_mode: service:gluetun
+    depends_on:
+      gluetun: { condition: service_healthy }
+      preparo: { condition: service_completed_successfully }
+    environment:
+      PUID: "1500"
+      PGID: "1500"
+      UMASK: "002"
+      TZ: America/Sao_Paulo
+      WEBUI_PORT: "8080"
+      TORRENTING_PORT: "6881"
+    volumes:
+      - ./dados/qbittorrent:/config
+      - ${QUARENTENA_DIR:-quarentena}:/quarentena
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID, DAC_OVERRIDE, FOWNER]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 2g
+    pids_limit: 512
+    restart: "no"
+
+  prowlarr:
+    image: lscr.io/linuxserver/prowlarr:3.1.0@sha256:2806c9b763810589c42157730d547c293639e55c7610e9f5069314854639ec48
+    <<: *log
+    network_mode: service:gluetun
+    depends_on:
+      gluetun: { condition: service_healthy }
+    environment:
+      PUID: "1500"
+      PGID: "1500"
+      TZ: America/Sao_Paulo
+    volumes:
+      - ./dados/prowlarr:/config
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID, DAC_OVERRIDE, FOWNER]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    pids_limit: 256
+    restart: "no"
+
+  # Mede peers agora (rastreadores UDP e DHT). Vive dentro da VPN.
+  sonda:
+    image: garimpo/sonda:local
+    build: { context: ./servicos, target: sonda }
+    <<: *endurecido
+    restart: "no"
+    network_mode: service:gluetun
+    depends_on:
+      gluetun: { condition: service_healthy }
+    environment:
+      SONDA_ENDERECO: 0.0.0.0:8091
+      SONDA_CHAVE_ARQUIVO: /run/secrets/sonda_chave
+      RUST_LOG: info,mainline=warn
+    secrets: [sonda_chave]
+    mem_limit: 128m
+    pids_limit: 128
+
+  # ---------- API (a porta do celular) ----------
+
+  # Repasse TCP sem lógica: segura a porta publicada para a API não precisar
+  # de rede com saída. É a mesma imagem da API, com outro comando.
+  porteiro:
+    image: garimpo/api:local
+    <<: *endurecido
+    command: ["porteiro", "0.0.0.0:8790", "api:8790"]
+    depends_on:
+      api: { condition: service_started }
+    networks: [borda, api-porta]
+    ports:
+      # No próprio PC; o celular chega por fora pelo `tailscale serve` nesta porta.
+      - "127.0.0.1:${PORTA_API:-8797}:8790"
+      # Wi-Fi de casa, sem Tailscale (pedido do Brendow, 28/11/2026). Cada pedido
+      # continua assinado pela chave do celular; o que falta é cifrar o tráfego.
+      - "0.0.0.0:${PORTA_LAN:-8798}:8790"
+    mem_limit: 64m
+    pids_limit: 32
+
+  api:
+    image: garimpo/api:local
+    build: { context: ./servicos, target: api }
+    <<: *endurecido
+    depends_on:
+      preparo: { condition: service_completed_successfully }
+    environment:
+      GARIMPO_QBIT_URL: http://gluetun:8080
+      GARIMPO_QBIT_USUARIO: garimpo
+      GARIMPO_QBIT_SENHA_ARQUIVO: /run/secrets/qbit_senha
+      GARIMPO_PROWLARR_URL: http://gluetun:9696
+      GARIMPO_PROWLARR_CHAVE_ARQUIVO: /run/secrets/prowlarr_chave
+      GARIMPO_SONDA_URL: http://gluetun:8091
+      GARIMPO_SONDA_CHAVE_ARQUIVO: /run/secrets/sonda_chave
+      GARIMPO_LIMITE_GB: ${LIMITE_GB:-500}
+      GARIMPO_SEMEAR_RAZAO: ${SEMEAR_RAZAO:-0}
+      # Índice local: o que as fontes já devolveram fica em /dados/indice.db.
+      GARIMPO_INDICE_DIAS: ${INDICE_DIAS:-365}
+      GARIMPO_INDICE_NOVIDADES_HORAS: ${INDICE_NOVIDADES_HORAS:-0}
+      # 1 = celular novo entra sem código (a rede é só do Brendow). 0 = pede código.
+      GARIMPO_PAREAMENTO_LIVRE: ${PAREAMENTO_LIVRE:-0}
+      RUST_LOG: info,tower_http=warn
+    secrets: [qbit_senha, prowlarr_chave, sonda_chave]
+    volumes:
+      - fila:/fila
+      - relatorios:/relatorios:ro
+      - dados-api:/dados
+      - ./config:/config:ro
+      - ./estado:/guarda:ro
+      - gluetun-estado:/gluetun-estado:ro
+      # Pasta final, só leitura: o app lista e abre o que já passou pela sentinela.
+      - ${DESTINO_PRINCIPAL:?defina DESTINO_PRINCIPAL no .env}:/destinos/principal:ro
+    # Só redes internas: a API não tem rota para a internet.
+    networks: [interna, api-porta]
+    mem_limit: 256m
+    pids_limit: 128
+
+  # ---------- lado dos arquivos (sem rede) ----------
+
+  clamav:
+    image: clamav/clamav:1.5.5-debian13-slim@sha256:85f35b3eee903dbd96c5ca250c5aa13d230d97987c0f876f7d46f001f9414239
+    <<: *log
+    network_mode: none
+    depends_on:
+      preparo: { condition: service_completed_successfully }
+    environment:
+      CLAMAV_NO_FRESHCLAMD: "true"
+      CLAMAV_NO_MILTERD: "true"
+    volumes:
+      - clamdb:/var/lib/clamav
+      - clamav-socket:/run/clamav
+      - ${QUARENTENA_DIR:-quarentena}:/quarentena:ro
+      - ./config/clamd.conf:/etc/clamav/clamd.conf:ro
+    tmpfs: ["/tmp:size=2g"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID, DAC_OVERRIDE, FOWNER]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 4g
+    restart: unless-stopped
+
+  # Baixa assinaturas novas. Não vê nenhum arquivo baixado.
+  clamav-atualiza:
+    image: clamav/clamav:1.5.5-debian13-slim@sha256:85f35b3eee903dbd96c5ca250c5aa13d230d97987c0f876f7d46f001f9414239
+    <<: *log
+    command: ["freshclam", "--daemon", "--foreground", "--stdout", "--checks=6"]
+    environment:
+      # Aqui só roda o freshclam: sem isto, o healthcheck da imagem procura o
+      # clamd neste contêiner e marca "unhealthy" à toa.
+      CLAMAV_NO_CLAMD: "true"
+    volumes:
+      - clamdb:/var/lib/clamav
+    networks: [atualizacao]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID, DAC_OVERRIDE, FOWNER]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    restart: unless-stopped
+
+  sentinela:
+    image: garimpo/sentinela:local
+    build: { context: ./servicos, target: sentinela }
+    <<: *endurecido
+    network_mode: none
+    group_add: ["1000"]
+    depends_on:
+      preparo: { condition: service_completed_successfully }
+      clamav: { condition: service_started }
+    environment:
+      RUST_LOG: info
+      SENTINELA_DIAS_PRISAO: ${DIAS_PRISAO:-30}
+    volumes:
+      - ${QUARENTENA_DIR:-quarentena}:/quarentena
+      - fila:/fila
+      - relatorios:/relatorios
+      - prisao:/prisao
+      - clamav-socket:/run/clamav
+      - ./config:/config:ro
+      # Regras YARA extras (opcional): arquivos .yar em config/regras.
+      - ./config/regras:/regras:ro
+      - ${DESTINO_PRINCIPAL:?defina DESTINO_PRINCIPAL no .env}:/destinos/principal
+    tmpfs: ["/tmp:size=256m"]
+    mem_limit: 1g
+    pids_limit: 128
+
+secrets:
+  wireguard_private_key: { file: ./segredos/wireguard_private_key }
+  qbit_senha: { file: ./segredos/qbit_senha }
+  prowlarr_chave: { file: ./segredos/prowlarr_chave }
+  sonda_chave: { file: ./segredos/sonda_chave }
+
+networks:
+  saida: {}
+  interna: { internal: true }
+  # Entre o porteiro e a API. Sem saída.
+  api-porta: { internal: true }
+  borda: {}
+  atualizacao: {}
+
+volumes:
+  quarentena: {}
+  fila: {}
+  relatorios: {}
+  prisao: {}
+  dados-api: {}
+  clamdb: {}
+  clamav-socket: {}
+  gluetun-dados: {}
+  gluetun-estado: {}

@@ -1,0 +1,24 @@
+# MODO SEM VPN, temporário. Só entra com `garimpo.ps1 subir -SemVpn` e vale 24 h.
+#
+# O torrent sai pelo IP de casa: indexadores e peers veem o seu IP.
+# O resto continua igual: a guarda derruba as VPNs de trabalho, a quarentena
+# verifica tudo, e o firewall abaixo impede o torrent de alcançar a rede local.
+services:
+  gluetun:
+    entrypoint: ["/bin/sh", "/firewall/firewall-sem-vpn.sh"]
+    environment: !reset {}
+    secrets: !reset []
+    devices: !reset []
+    volumes: !override
+      - ./config/firewall-sem-vpn.sh:/firewall/firewall-sem-vpn.sh:ro
+    healthcheck:
+      test: ["CMD", "test", "-f", "/tmp/firewall-pronto"]
+      interval: 3s
+      timeout: 2s
+      retries: 3
+      start_period: 3s
+
+  api:
+    environment:
+      # Sem a interface tun0 da VPN, o qBittorrent usa a rede do contêiner.
+      GARIMPO_INTERFACE_TORRENT: "qualquer"

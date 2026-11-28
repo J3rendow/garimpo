@@ -1,0 +1,17 @@
+.env
+segredos/
+dados/
+estado/
+config/tokens
+testes/estado/
+testes/destino/
+testes/tmp/
+testes/dados/
+testes/config/
+*.log
+servicos/target/
+app/node_modules/
+app/src-tauri/target/
+app/src-tauri/gen/android/**/*.jks
+app/src-tauri/gen/android/keystore.properties
+*.apk

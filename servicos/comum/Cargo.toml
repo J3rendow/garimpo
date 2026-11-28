@@ -1,0 +1,17 @@
+[package]
+name = "garimpo-comum"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha1 = { workspace = true }
+hex = { workspace = true }
+unicode-normalization = { workspace = true }
+toml = { workspace = true }
+form_urlencoded = "1"
+thiserror = { workspace = true }
+# Tempo linear garantido: título hostil não trava a busca.
+regex = "1"

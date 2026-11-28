@@ -1,0 +1,9 @@
+# Para onde vai o que passou pela verificação.
+# O app escolhe pelo id; o caminho fica só aqui.
+# Cada destino precisa de um volume no docker-compose.yml (serviço sentinela),
+# montado em /destinos/<id>. O principal vem de DESTINO_PRINCIPAL no .env.
+
+[[destino]]
+id = "principal"
+nome = "HD principal"
+caminho = "/destinos/principal"

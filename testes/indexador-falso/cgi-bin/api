@@ -1,0 +1,62 @@
+#!/bin/sh
+# Indexador Torznab falso, para testar a busca ao vivo sem internet.
+# Responde sempre os mesmos resultados; datas relativas a agora.
+agora=$(date +%s)
+quando() { date -u -R -d "@$((agora - $1 * 86400))"; }
+
+case "$QUERY_STRING" in
+  *t=caps*)
+    printf 'Content-Type: application/xml\r\n\r\n'
+    cat <<'XML'
+<?xml version="1.0" encoding="UTF-8"?>
+<caps>
+  <server title="Falso"/>
+  <limits max="100" default="100"/>
+  <searching>
+    <search available="yes" supportedParams="q"/>
+    <tv-search available="yes" supportedParams="q,season,ep"/>
+    <movie-search available="yes" supportedParams="q"/>
+  </searching>
+  <categories>
+    <category id="2000" name="Movies"/>
+    <category id="5000" name="TV"/>
+    <category id="8000" name="Other"/>
+  </categories>
+</caps>
+XML
+    exit 0
+    ;;
+esac
+
+item() {
+  # $1 título, $2 infohash, $3 tamanho, $4 seeders, $5 peers, $6 dias atrás, $7 categoria
+  cat <<XML
+<item>
+  <title>$1</title>
+  <guid>falso-$2</guid>
+  <link>magnet:?xt=urn:btih:$2</link>
+  <size>$3</size>
+  <pubDate>$(quando "$6")</pubDate>
+  <enclosure url="magnet:?xt=urn:btih:$2" length="$3" type="application/x-bittorrent"/>
+  <torznab:attr name="category" value="$7"/>
+  <torznab:attr name="seeders" value="$4"/>
+  <torznab:attr name="peers" value="$5"/>
+  <torznab:attr name="infohash" value="$2"/>
+  <torznab:attr name="magneturl" value="magnet:?xt=urn:btih:$2"/>
+</item>
+XML
+}
+
+printf 'Content-Type: application/rss+xml\r\n\r\n'
+cat <<'XML'
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:torznab="http://torznab.com/schemas/2015/feed">
+<channel>
+<title>Falso</title>
+XML
+item "Filme Teste 2024 2160p WEB-DL DDP5.1 HDR x265-GRUPO" "1111111111111111111111111111111111111111" 8000000000 120 150 2 2000
+item "Filme Teste 2024 1080p BluRay x264-OUTRO" "2222222222222222222222222222222222222222" 3000000000 300 320 40 2000
+item "Filme Teste 2024 HDCAM x264" "3333333333333333333333333333333333333333" 900000000 50 60 1 2000
+item "Serie Teste S01E02 1080p WEB h264-ETHEL" "4444444444444444444444444444444444444444" 1500000000 80 90 5 5000
+item "Filme Teste 2024 1080p codec.exe" "5555555555555555555555555555555555555555" 3000000 10 12 3 2000
+echo "</channel></rss>"

@@ -1,0 +1,51 @@
+# Teste sem internet: troca a VPN por um contêiner vazio só na rede interna.
+# O qBittorrent, o Prowlarr e a sonda sobem sem nenhuma saída; um indexador
+# Torznab falso responde na mesma rede. A API escuta (pelo porteiro) em 18790.
+# uso: testes/e2e.ps1
+services:
+  gluetun:
+    image: garimpo/sentinela:local
+    entrypoint: ["sleep", "infinity"]
+    user: "65534:65534"
+    cap_add: !reset []
+    devices: !reset []
+    environment: !reset {}
+    secrets: !reset []
+    volumes: !reset []
+    ports: !reset []
+    networks: !override [interna]
+    healthcheck:
+      test: ["CMD", "true"]
+      interval: 3s
+      start_period: 1s
+
+  indexador-falso:
+    image: busybox:1.37@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+    command: ["httpd", "-f", "-p", "80", "-h", "/www"]
+    volumes:
+      - ./testes/indexador-falso:/www:ro
+    networks: [interna]
+
+  qbittorrent:
+    volumes:
+      - ./testes/dados/qbittorrent:/config
+
+  prowlarr:
+    volumes:
+      - ./testes/dados/prowlarr:/config
+
+  porteiro:
+    ports: !override ["127.0.0.1:18790:8790"]
+
+  api:
+    environment:
+      GARIMPO_GUARDA_PRAZO: "864000"
+      GARIMPO_PREVIA_MINUTOS: "60"
+      GARIMPO_PRAZO_INDEXADOR_S: "15"
+    volumes:
+      - ./testes/estado:/guarda:ro
+      - ./testes/config:/config:ro
+
+  sentinela:
+    volumes:
+      - ./testes/config:/config:ro

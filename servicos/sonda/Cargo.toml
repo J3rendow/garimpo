@@ -1,0 +1,21 @@
+[package]
+name = "garimpo-sonda"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# Roda dentro da rede da VPN (network_mode: service:gluetun) e responde
+# "quantos peers esse torrent tem agora?", por rastreador UDP e por DHT.
+[dependencies]
+garimpo-comum = { path = "../comum" }
+tokio = { workspace = true }
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+hex = { workspace = true }
+mainline = "8"
+getrandom = "0.2"
+subtle = "2"
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+anyhow = { workspace = true }
