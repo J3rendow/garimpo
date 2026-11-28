@@ -80,10 +80,10 @@ Pelo app: **Estado → Fontes de busca e conexão do PC → Adicionar fonte**. O
 catálogo traz só fontes públicas (sem login); ao cadastrar, o PC testa a fonte
 antes de salvar. Na mesma tela dá para testar cada fonte, ligar, desligar e
 tirar, e ver se o PC alcança o Prowlarr, o FlareSolverr (que passa pela barreira
-anti-robô da Cloudflare, usada pelo 1337x) e a rede do torrent.
+anti-robô da Cloudflare, que alguns sites usam) e a rede do torrent.
 
-Boas para começar: The Pirate Bay, 1337x, Knaben, TorrentsCSV, LimeTorrents,
-YTS (filmes), EZTV (séries) e Nyaa.si (anime).
+Use fontes de conteúdo que você tem direito de baixar (software livre,
+domínio público, obras com licença aberta).
 
 Também dá pelo próprio Prowlarr, em <http://127.0.0.1:9696> (**Indexers → Add**).
 

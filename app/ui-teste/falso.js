@@ -23,7 +23,7 @@
     const antigo = { id: 'f'.repeat(40), titulo: 'Filme Teste 2024 720p HDTV x264-VELHO', tamanho: 1.4e9, seeders: 12, leechers: 3, fontes: ['Falso B'], publicado: agora() - 200 * 86400, categoria: 'Movies', alertas: [], lancamento: L('Filme Teste', { resolucao: '720p', fonte: 'HDTV', codec: 'H.264', grupo: 'VELHO' }), pontuacao: 35, do_indice: true, visto_em: agora() - 9 * 86400 };
     const guardado = { ...itens[1], do_indice: true, visto_em: agora() - 2 * 86400, pontuacao: 60 };
     env({ tipo: 'inicio', consulta: { termos: p.get('q'), resolucao: /4k/.test(p.get('q') || '') ? '2160p' : null, idiomas: [], palavras: ['filme', 'teste'] }, fontes: soIndice ? [indice] : [indice, ...fontes], de_cache: false, so_indice: soIndice });
-    if (soIndice) env({ tipo: 'aviso', texto: 'Travado: VPN de trabalho ligada: vpn-cnpq. Mostrando só o índice local.' });
+    if (soIndice) env({ tipo: 'aviso', texto: 'Travado: VPN de trabalho ligada: vpn-trabalho. Mostrando só o índice local.' });
     await espera(60);
     env({ tipo: 'fonte', id: 0, nome: 'Índice local', estado: 'ok', itens: 2, ms: 3 });
     env({ tipo: 'itens', itens: [antigo, guardado] });
@@ -72,11 +72,11 @@
     if (rota === '/v1/fontes' && metodo === 'GET') {
       const t = agora();
       return { status: 200, dados: { saude: [], fontes: [
-        { id: 4, nome: '1337x', endereco: '1337x.to', ligada: true, flaresolverr: true, falha: null, medida: { quando: t - 300, origem: 'busca', ok: true, ms: 9356, itens: 80 } },
-        { id: 3, nome: 'EZTV', endereco: 'eztvx.to', ligada: true, falha: null, medida: { quando: t - 600, origem: 'teste', ok: false, ms: 13799, erro: 'Unable to connect to indexer' } },
-        { id: 6, nome: 'Knaben', endereco: 'knaben.org', ligada: false, falha: null, medida: null },
-        { id: 1, nome: 'The Pirate Bay', endereco: 'thepiratebay.org', ligada: true, falha: { ate: new Date(Date.now() + 3600e3).toISOString() }, medida: null },
-        { id: 2, nome: 'Nyaa.si', endereco: 'nyaa.si', ligada: true, falha: null, medida: null },
+        { id: 4, nome: 'Fonte com anti-robô', endereco: 'exemplo-a.org', ligada: true, flaresolverr: true, falha: null, medida: { quando: t - 300, origem: 'busca', ok: true, ms: 9356, itens: 80 } },
+        { id: 3, nome: 'Fonte de séries', endereco: 'exemplo-c.org', ligada: true, falha: null, medida: { quando: t - 600, origem: 'teste', ok: false, ms: 13799, erro: 'Unable to connect to indexer' } },
+        { id: 6, nome: 'Fonte desligada', endereco: 'exemplo-d.org', ligada: false, falha: null, medida: null },
+        { id: 1, nome: 'Fonte pausada', endereco: 'exemplo-b.org', ligada: true, falha: { ate: new Date(Date.now() + 3600e3).toISOString() }, medida: null },
+        { id: 2, nome: 'Fonte nova', endereco: 'exemplo-e.org', ligada: true, falha: null, medida: null },
       ] } };
     }
     if (rota === '/v1/fontes/conexao') return { status: 200, dados: { prowlarr: { ok: true, ms: 27, versao: '3.1.0' }, flaresolverr: { ok: true, ms: 1209 }, torrent: { conexao: 'firewalled', nos_dht: 107 } } };

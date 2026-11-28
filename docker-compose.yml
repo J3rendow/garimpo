@@ -151,7 +151,7 @@ services:
     mem_limit: 128m
     pids_limit: 128
 
-  # Passa pela barreira anti-robô da Cloudflare (1337x e afins). O Prowlarr só
+  # Passa pela barreira anti-robô da Cloudflare (alguns sites usam). O Prowlarr só
   # o usa quando a fonte devolve o desafio. Roda um Chromium sem interface, por
   # isso vive dentro da VPN, sem rede local e sem acesso a arquivo nenhum.
   flaresolverr:

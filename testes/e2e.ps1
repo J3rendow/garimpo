@@ -258,7 +258,7 @@ $r = Chamar 'DELETE' "/v1/previa/$hm"
 Conferir 'previa fechada' ($r.status -eq 200)
 
 # ---------------------------------------------------------------- travas
-Guarda $false 'VPN de trabalho ligada: vpn-cnpq'
+Guarda $false 'VPN de trabalho ligada: vpn-trabalho'
 $r = Chamar 'POST' '/v1/previa' @{ magnet = "magnet:?xt=urn:btih:$hm" }
 Conferir 'com VPN de trabalho, a API trava' ($r.status -eq 423) "($($r.status) $($r.dados.erro))"
 # Travado, a busca nao vai para a rede: responde so com o indice local e avisa.
