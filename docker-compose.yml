@@ -151,6 +151,26 @@ services:
     mem_limit: 128m
     pids_limit: 128
 
+  # Passa pela barreira anti-robô da Cloudflare (1337x e afins). O Prowlarr só
+  # o usa quando a fonte devolve o desafio. Roda um Chromium sem interface, por
+  # isso vive dentro da VPN, sem rede local e sem acesso a arquivo nenhum.
+  flaresolverr:
+    image: ghcr.io/flaresolverr/flaresolverr:v3.5.2@sha256:c80ae007ce2ccdcd217a12426e4f039ef763ff90738c808d38810c3e59323767
+    <<: *log
+    network_mode: service:gluetun
+    depends_on:
+      gluetun: { condition: service_healthy }
+    environment:
+      TZ: America/Sao_Paulo
+      LOG_LEVEL: warning
+    tmpfs: ["/tmp:size=512m"]
+    shm_size: 256m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    pids_limit: 512
+    restart: "no"
+
   # ---------- API (a porta do celular) ----------
 
   # Repasse TCP sem lógica: segura a porta publicada para a API não precisar

@@ -69,8 +69,27 @@
           { indice: 2, caminho: 'Filme.Teste.2024/extras.zip', tamanho: 200e6, categoria: 'compactado', nivel: 'revisao', motivos: ['compactado não sai da quarentena sem você liberar no PC'], marcado: false },
         ] } };
     }
+    if (rota === '/v1/fontes' && metodo === 'GET') {
+      const t = agora();
+      return { status: 200, dados: { saude: [], fontes: [
+        { id: 4, nome: '1337x', endereco: '1337x.to', ligada: true, flaresolverr: true, falha: null, medida: { quando: t - 300, origem: 'busca', ok: true, ms: 9356, itens: 80 } },
+        { id: 3, nome: 'EZTV', endereco: 'eztvx.to', ligada: true, falha: null, medida: { quando: t - 600, origem: 'teste', ok: false, ms: 13799, erro: 'Unable to connect to indexer' } },
+        { id: 6, nome: 'Knaben', endereco: 'knaben.org', ligada: false, falha: null, medida: null },
+        { id: 1, nome: 'The Pirate Bay', endereco: 'thepiratebay.org', ligada: true, falha: { ate: new Date(Date.now() + 3600e3).toISOString() }, medida: null },
+        { id: 2, nome: 'Nyaa.si', endereco: 'nyaa.si', ligada: true, falha: null, medida: null },
+      ] } };
+    }
+    if (rota === '/v1/fontes/conexao') return { status: 200, dados: { prowlarr: { ok: true, ms: 27, versao: '3.1.0' }, flaresolverr: { ok: true, ms: 1209 }, torrent: { conexao: 'firewalled', nos_dht: 107 } } };
+    if (rota === '/v1/fontes/catalogo') return { status: 200, dados: { catalogo: [
+      { definicao: 'uindex', nome: 'Uindex', idioma: 'en-US', descricao: 'Uindex is a Public torrent site', endereco: 'uindex.org', adulta: false },
+      { definicao: 'rutor', nome: 'Rutor', idioma: 'ru-RU', descricao: 'RUTOR is a RUSSIAN Public site', endereco: 'rutor.info', adulta: false },
+      { definicao: 'xxx', nome: 'Adulto', idioma: 'en-US', descricao: 'só adulto', endereco: 'x.example', adulta: true },
+    ] } };
+    if (/^\/v1\/fontes\/\d+\/testar$/.test(rota)) { await espera(1200); return { status: 200, dados: { ok: true, ms: 812, erro: null } }; }
+    if (/^\/v1\/fontes\/\d+$/.test(rota)) return { status: 200, dados: { ok: true } };
+    if (rota === '/v1/fontes' && metodo === 'POST') { await espera(1500); return { status: 200, dados: { ok: true, id: 9, nome: 'Uindex', endereco: 'uindex.org' } }; }
     const r = respostas[`${metodo} ${rota.split('?')[0]}`];
-    return r ? { status: 200, dados: r } : { status: 404, dados: { erro: `sem dado falso para ${metodo} ${rota}` } };
+    return r ?{ status: 200, dados: r } : { status: 404, dados: { erro: `sem dado falso para ${metodo} ${rota}` } };
   }
 
   class Channel { constructor() { this.onmessage = null; } }

@@ -79,6 +79,23 @@ impl Prowlarr {
         Ok(itens.into_iter().filter(|i| i.protocol.is_empty() || i.protocol == "torrent").collect())
     }
 
+    /// Chamada crua à API v1 do Prowlarr, para a manutenção das fontes.
+    /// Devolve o status e o JSON (ou Null se o corpo não for JSON).
+    pub async fn chamar(&self, metodo: reqwest::Method, caminho: &str, corpo: Option<&serde_json::Value>, prazo: Duration) -> Result<(u16, serde_json::Value)> {
+        let mut req = self
+            .http
+            .request(metodo, format!("{}/api/v1{caminho}", self.base))
+            .header("X-Api-Key", &self.chave)
+            .timeout(prazo);
+        if let Some(c) = corpo {
+            req = req.json(c);
+        }
+        let r = req.send().await.context("Prowlarr fora do ar")?;
+        let st = r.status().as_u16();
+        let b = r.bytes().await.unwrap_or_default();
+        Ok((st, serde_json::from_slice(&b).unwrap_or(serde_json::Value::Null)))
+    }
+
     pub async fn indexadores(&self) -> Result<usize> {
         Ok(self.indexadores_ativos().await?.len())
     }

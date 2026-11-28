@@ -518,7 +518,7 @@ function desenharStatus() {
           else { fora ? busca.filtros.foraIndexadores.delete(f.nome) : busca.filtros.foraIndexadores.add(f.nome); desenharTudo(); }
         },
       }, f.nome, f.estado === 'buscando' ? ' …' : f.itens != null ? ` ${f.itens}` : '', f.estado === 'erro' || f.estado === 'tempo' ? ' !' : '');
-    })),
+    }), el('button', { class: 'chip fraco', onclick: () => abrirFontes() }, 'fontes...')),
     busca.avisos.map((a) => el('div', { class: 'aviso aviso-revisao' }, a)),
     busca.erro ? el('div', { class: 'aviso aviso-bloqueado' }, busca.erro) : null);
 }
@@ -943,6 +943,133 @@ async function abrirArquivo(destino, caminho, it) {
   catch (e) { aviso(String(e)); }
 }
 
+// ---------------------------------------------------------------- fontes
+
+const hora = (ts) => new Date(ts * 1000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+const ms = (n) => (n == null ? '' : n < 1000 ? `${n} ms` : `${(n / 1000).toFixed(1)} s`);
+
+// Situação de uma fonte numa palavra: ok, falha, pausada, desligada ou sem medida.
+function situacaoFonte(f, testando) {
+  if (testando) return ['fonte-esperando', 'testando...'];
+  if (!f.ligada) return ['', 'desligada'];
+  if (f.falha?.ate && Date.parse(f.falha.ate) > Date.now()) return ['fonte-erro', `pausada pelo Prowlarr até ${new Date(f.falha.ate).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`];
+  const m = f.medida;
+  if (!m) return ['', 'ainda sem teste'];
+  const de = m.origem === 'teste' ? 'teste' : 'busca';
+  if (m.ok) return ['fonte-ok', `ok · ${ms(m.ms)}${m.itens != null ? ` · ${m.itens} itens` : ''} · ${de} às ${hora(m.quando)}`];
+  return ['fonte-erro', `falhou na ${de} às ${hora(m.quando)}`];
+}
+
+async function abrirFontes() {
+  camada.hidden = false;
+  const fechar = () => { camada.hidden = true; trocar(camada); };
+  const conexao = el('div', {}, el('div', { class: 'carregando' }, 'Medindo a conexão do PC...'));
+  const lista = el('div', {}, el('div', { class: 'carregando' }, 'Carregando fontes...'));
+  const testando = new Set();
+  let fontes = [];
+  const btTodas = el('button', { class: 'chip', onclick: () => testarTodas() }, 'Testar todas');
+  trocar(camada,
+    el('div', { class: 'cabeca-camada' },
+      el('button', { class: 'voltar', onclick: fechar }, '‹ Voltar'),
+      el('h2', { style: 'margin:0' }, 'Fontes de busca'),
+      el('span', { style: 'margin-left:auto' }, btTodas)),
+    el('h3', {}, 'Conexão do PC'), conexao,
+    el('h3', {}, 'Fontes'), lista,
+    el('button', { class: 'botao secundario', onclick: () => abrirCatalogo(() => abrirFontes()) }, 'Adicionar fonte'));
+
+  const desenhar = () => {
+    if (!fontes.length) { trocar(lista, el('div', { class: 'vazio' }, 'Nenhuma fonte cadastrada. Toque em Adicionar fonte.')); return; }
+    trocar(lista, fontes.map((f) => {
+      const [cls, txt] = situacaoFonte(f, testando.has(f.id));
+      const m = f.medida;
+      return el('div', { class: `cartao fonte${f.ligada ? '' : ' desligada'}` },
+        el('div', { class: 'arq-linha' },
+          el('span', { class: `ponto ${cls}` }),
+          el('div', { class: 'titulo' }, f.nome),
+          el('span', { class: 'pequeno' }, f.endereco)),
+        el('div', { class: `pequeno ${cls}`, style: 'margin-top:4px' }, txt),
+        m && !m.ok && m.erro && f.ligada ? el('div', { class: 'motivo' }, m.erro) : null,
+        el('div', { class: 'linha-botoes' },
+          el('button', { class: 'botao secundario', disabled: testando.has(f.id) || !f.ligada, onclick: () => testar(f) }, 'Testar'),
+          el('button', { class: 'botao secundario', onclick: () => ligar(f) }, f.ligada ? 'Desligar' : 'Ligar'),
+          el('button', { class: 'botao perigo', onclick: () => tirar(f) }, 'Tirar')));
+    }));
+  };
+
+  async function testar(f) {
+    testando.add(f.id); desenhar();
+    try {
+      const r = await api('POST', `/v1/fontes/${f.id}/testar`);
+      f.medida = { quando: Date.now() / 1000, origem: 'teste', ok: r.ok, ms: r.ms, erro: r.erro };
+      if (r.ok) f.falha = null;
+    } catch (e) { f.medida = { quando: Date.now() / 1000, origem: 'teste', ok: false, ms: null, erro: e.message }; }
+    testando.delete(f.id); desenhar();
+  }
+  async function testarTodas() {
+    btTodas.disabled = true;
+    const fila = fontes.filter((f) => f.ligada);
+    // Três de cada vez: o PC aguenta, e quem passa pelo FlareSolverr não trava as outras.
+    await Promise.all([0, 1, 2].map(async () => { while (fila.length) await testar(fila.shift()); }));
+    btTodas.disabled = false;
+  }
+  async function ligar(f) {
+    try {
+      await api('POST', `/v1/fontes/${f.id}`, { ligada: !f.ligada });
+      f.ligada = !f.ligada; desenhar();
+      aviso(f.ligada ? `${f.nome} ligada: entra nas próximas buscas.` : `${f.nome} desligada: fica fora das buscas.`);
+    } catch (e) { aviso(e.message); }
+  }
+  async function tirar(f) {
+    if (!await confirmar(`Tirar ${f.nome}?`, 'A fonte sai do Prowlarr. Dá para cadastrar de novo em Adicionar fonte.', 'Tirar', true)) return;
+    try { await api('DELETE', `/v1/fontes/${f.id}`); fontes = fontes.filter((x) => x !== f); desenhar(); aviso(`${f.nome} saiu.`); }
+    catch (e) { aviso(e.message); }
+  }
+
+  api('GET', '/v1/fontes').then((r) => {
+    fontes = r.fontes;
+    desenhar();
+    if (r.saude?.length) lista.before(...r.saude.map((h) => el('div', { class: 'aviso aviso-revisao' }, h.mensagem)));
+  }).catch((e) => trocar(lista, el('div', { class: 'aviso aviso-bloqueado' }, e.message)));
+
+  const [c, e] = await Promise.all([api('GET', '/v1/fontes/conexao').catch((x) => ({ erro: x.message })), api('GET', '/v1/estado').catch(() => null)]);
+  const linha = (k, v, cls) => [el('dt', {}, k), el('dd', { class: cls }, v ?? '?')];
+  if (c.erro) { trocar(conexao, el('div', { class: 'aviso aviso-bloqueado' }, c.erro)); return; }
+  const t = c.torrent;
+  trocar(conexao, el('div', { class: 'cartao' }, el('dl', { class: 'grade' },
+    linha('Saída', e?.guarda?.sem_vpn ? 'IP de casa (sem VPN)' : e?.vpn?.saida ? [e.vpn.saida.ip, e.vpn.saida.pais].filter(Boolean).join(' · ') : 'VPN fora do ar', e?.guarda?.sem_vpn ? 'erro' : ''),
+    linha('Prowlarr', c.prowlarr.ok ? `ok · ${ms(c.prowlarr.ms)}` : `fora: ${c.prowlarr.erro}`, c.prowlarr.ok ? 'sobe' : 'erro'),
+    linha('Anti-robô', c.flaresolverr == null ? 'não instalado' : c.flaresolverr.ok ? `ok · ${ms(c.flaresolverr.ms)}` : `fora: ${c.flaresolverr.erro}`, c.flaresolverr?.ok ? 'sobe' : 'erro'),
+    linha('Torrent', t ? `${t.conexao === 'connected' ? 'conectado' : t.conexao === 'firewalled' ? 'atrás de firewall' : t.conexao} · ${t.nos_dht} nós DHT` : 'fora do ar', t?.conexao === 'connected' ? 'sobe' : 'erro'))));
+}
+
+async function abrirCatalogo(voltar) {
+  camada.hidden = false;
+  const corpo = el('div', {}, el('div', { class: 'carregando' }, 'Lendo o catálogo do Prowlarr...'));
+  const filtro = el('input', { class: 'cheio', placeholder: 'Procurar fonte (nome, idioma, assunto)', oninput: () => desenhar() });
+  const adultas = el('input', { type: 'checkbox', onchange: () => desenhar() });
+  let itens = [];
+  trocar(camada,
+    el('div', { class: 'cabeca-camada' }, el('button', { class: 'voltar', onclick: voltar }, '‹ Fontes'), el('h2', { style: 'margin:0' }, 'Adicionar fonte')),
+    el('p', { class: 'pequeno' }, 'Só fontes públicas, sem login. Ao cadastrar, o PC testa a fonte pela VPN antes de salvar.'),
+    filtro, el('label', { class: 'marca' }, adultas, 'Mostrar fontes adultas'), corpo);
+  const desenhar = () => {
+    const q = filtro.value.trim().toLowerCase();
+    const vis = itens.filter((i) => (adultas.checked || !i.adulta) && (!q || `${i.nome} ${i.idioma} ${i.descricao} ${i.endereco}`.toLowerCase().includes(q)));
+    trocar(corpo, vis.length ? vis.map((i) => el('div', { class: 'cartao clicavel', role: 'button', onclick: () => adicionar(i) },
+      el('div', { class: 'titulo' }, i.nome),
+      el('div', { class: 'meta' }, el('span', {}, i.idioma), el('span', {}, i.endereco)),
+      i.descricao ? el('div', { class: 'subtitulo' }, i.descricao) : null)) : el('div', { class: 'vazio' }, 'Nada com esse nome.'));
+  };
+  const adicionar = async (i) => {
+    if (!await confirmar(`Cadastrar ${i.nome}?`, `O PC testa ${i.endereco} e os outros endereços conhecidos da fonte. Pode levar até um minuto.`, 'Cadastrar')) return;
+    aviso(`Cadastrando ${i.nome}...`);
+    try { const r = await api('POST', '/v1/fontes', { definicao: i.definicao }); aviso(`${r.nome} cadastrada (${r.endereco}).`); voltar(); }
+    catch (e) { aviso(e.message); }
+  };
+  try { itens = (await api('GET', '/v1/fontes/catalogo')).catalogo; desenhar(); }
+  catch (e) { trocar(corpo, el('div', { class: 'aviso aviso-bloqueado' }, e.message)); }
+}
+
 // ---------------------------------------------------------------- estado
 
 async function telaEstado() {
@@ -973,6 +1100,7 @@ async function telaEstado() {
       linha('Assinaturas de', s?.assinaturas_de),
       linha('Na prisão', s ? String(s.na_prisao) : null),
       (s?.destinos || []).map((d) => linha(`Destino ${d.id}`, `${bytes(d.livre)} livres de ${bytes(d.total)}`)))),
+    el('button', { class: 'botao secundario', onclick: () => abrirFontes() }, `Fontes de busca e conexão do PC (${e.indexadores ?? '?'} ligadas)`),
     el('h3', {}, 'Últimas ações'),
     trilha ? el('div', { class: trilha.integra ? 'pequeno sobe' : 'aviso aviso-bloqueado', style: 'margin-bottom:6px' },
       trilha.integra ? 'Trilha de auditoria íntegra (cada ação leva o hash da anterior).' : `Trilha de auditoria adulterada a partir do evento ${trilha.adulterado_em}.`) : null,

@@ -47,6 +47,15 @@ pessoas e, cada vez mais, para enganar agentes de IA. Valem sempre:
   (`sentinela/src/lixeira.rs`) confere o caminho de novo e move para
   `<destino>/.lixeira`, que esvazia em 7 dias. Não troque isso por exclusão
   direta e não dê acesso à quarentena ou à prisão por essas rotas.
+- Fontes pelo app (pedido dele em 28/11/2026): `/v1/fontes*` (`api/src/fontes.rs`)
+  lista, testa, liga/desliga, tira e cadastra indexadores no Prowlarr. Só
+  cadastra definição **pública** do catálogo do Prowlarr (nada que peça login),
+  então a API nunca recebe senha de site; cada mudança vai para a auditoria.
+  Não aceite URL de fonte vinda do celular nem campos livres da definição.
+- O FlareSolverr (Chromium sem interface, para a barreira da Cloudflare) vive
+  dentro da rede do gluetun, sem volume e sem rede local. No modo sem VPN o
+  DNS do lado do torrent é o da Cloudflare (`compose.sem-vpn.yml`), porque o
+  DNS da casa dele responde 0.0.0.0 para sites de torrent.
 - Desligar uma VPN de trabalho fora do `garimpo.ps1 subir`.
 
 ## Testes

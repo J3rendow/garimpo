@@ -17,6 +17,7 @@ mod config;
 mod db;
 mod indice;
 mod pasta;
+mod fontes;
 mod prowlarr;
 mod qbit;
 mod rotas;
@@ -52,6 +53,10 @@ pub struct Interno {
     pub origens: Mutex<HashMap<String, busca::Origem>>,
     pub buscas: Mutex<HashMap<String, Arc<busca::Busca>>>,
     pub indexadores: Mutex<ListaIndexadores>,
+    /// Última medida de cada fonte (busca ou teste): id → JSON.
+    pub medidas: Mutex<HashMap<i64, serde_json::Value>>,
+    /// Catálogo de fontes públicas do Prowlarr, com a hora em que foi lido.
+    pub catalogo: Mutex<Option<(i64, Arc<Vec<serde_json::Value>>)>>,
     pub porta_vpn: Mutex<Option<u16>>,
     /// (marca do arquivo de pareamento, erros, já usado)
     pub pareamento: Mutex<(String, u32, bool)>,
@@ -156,6 +161,8 @@ async fn servir() -> Result<()> {
         origens: Mutex::new(HashMap::new()),
         buscas: Mutex::new(HashMap::new()),
         indexadores: Mutex::new(None),
+        medidas: Mutex::new(HashMap::new()),
+        catalogo: Mutex::new(None),
         porta_vpn: Mutex::new(None),
         pareamento: Mutex::new((String::new(), 0, false)),
         cfg,
@@ -182,6 +189,11 @@ async fn servir() -> Result<()> {
         .route("/v1/eventos", get(rotas::eventos))
         .route("/v1/pasta", get(pasta::listar).delete(pasta::apagar))
         .route("/v1/pasta/arquivo", get(pasta::arquivo))
+        .route("/v1/fontes", get(fontes::listar).post(fontes::adicionar))
+        .route("/v1/fontes/catalogo", get(fontes::catalogo))
+        .route("/v1/fontes/conexao", get(fontes::conexao))
+        .route("/v1/fontes/{id}", post(fontes::ligar).delete(fontes::remover))
+        .route("/v1/fontes/{id}/testar", post(fontes::testar))
         .route_layer(axum::middleware::from_fn_with_state(estado.clone(), auth::exigir_assinatura));
 
     let publicas = Router::new()

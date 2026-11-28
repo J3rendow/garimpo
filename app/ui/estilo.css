@@ -171,4 +171,14 @@ h3 { font-size: 14px; margin: 16px 0 8px; color: var(--fraco); text-transform: u
 .lixo { flex: none; background: none; border: 1px solid rgba(255, 107, 107, .3); color: var(--vermelho); opacity: .75; border-radius: 8px; padding: 3px 8px; font-size: 12px; }
 .arq-pasta .tipo-arq { color: var(--azul); }
 .arq-video .tipo-arq { color: var(--verde); }
-.risco { font-size: 12px; color: var(--vermelho); opacity: .8; margin-top: 6px; word-break: break-word; }
+/* Fontes de busca */
+.ponto { flex: none; width: 9px; height: 9px; border-radius: 50%; margin-top: 6px; background: var(--fraco); border: 0; padding: 0; }
+.ponto.fonte-ok { background: var(--verde); }
+.ponto.fonte-erro { background: var(--vermelho); }
+.ponto.fonte-esperando { background: var(--amarelo); }
+div.fonte-ok { color: var(--verde); }
+div.fonte-erro { color: var(--vermelho); }
+.cartao.desligada { opacity: .6; }
+.grade dd.sobe { color: var(--verde); }
+.grade dd.erro { color: var(--vermelho); }
+.risco {font-size: 12px; color: var(--vermelho); opacity: .8; margin-top: 6px; word-break: break-word; }

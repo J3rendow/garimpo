@@ -576,6 +576,7 @@ async fn executar(st: Estado, p: Pedido, saida: Emissor) -> Result<Arc<Busca>, E
                     "itens": n, "ms": ms, "erro": falha.as_ref().filter(|_| n == 0).map(|(_, m)| m.clone()),
                 });
                 estados_fontes.push(ev.clone());
+                crate::fontes::medir(&st, id, "busca", estado == "ok", ms, Some(n), ev["erro"].as_str());
                 let mut ev = ev;
                 ev["tipo"] = json!("fonte");
                 saida.enviar(ev).await;
@@ -603,6 +604,7 @@ async fn executar(st: Estado, p: Pedido, saida: Emissor) -> Result<Arc<Busca>, E
                 if !estados_fontes.iter().any(|f| f["id"] == json!(id)) {
                     let ev = json!({ "id": id, "nome": limpar_texto(nome, 60).texto, "estado": "tempo", "itens": 0, "ms": prazo_total.as_millis() as u64, "erro": "não respondeu a tempo" });
                     estados_fontes.push(ev.clone());
+                    crate::fontes::medir(&st, *id, "busca", false, prazo_total.as_millis() as u64, Some(0), Some("não respondeu a tempo"));
                     let mut ev = ev;
                     ev["tipo"] = json!("fonte");
                     saida.enviar(ev).await;

@@ -40,7 +40,7 @@ $ErrorActionPreference = 'Continue'
 $Raiz = Split-Path -Parent $PSScriptRoot
 $Estado = Join-Path $Raiz 'estado'
 $Segredos = Join-Path $Raiz 'segredos'
-$LadoTorrent = @('gluetun', 'qbittorrent', 'prowlarr', 'sonda')
+$LadoTorrent = @('gluetun', 'qbittorrent', 'prowlarr', 'sonda', 'flaresolverr')
 $PrazoSemVpn = 24 * 3600
 
 # Modo do lado do torrent: 'vpn' (padrao) ou 'sem-vpn' (temporario, expira).
@@ -438,6 +438,9 @@ function Subir {
 function Atualizar {
   if ((Desejado) -eq 'ligado' -and -not (Sem-Vpn-Expirado)) { Rodar-Compose up -d --build }
   else { Rodar-Compose up -d --build api porteiro sentinela clamav clamav-atualiza }
+  # O compose as vezes recompila a imagem local e deixa o conteiner antigo de pe
+  # (api e porteiro dividem a mesma imagem). Recria os nossos para valer o codigo novo.
+  Rodar-Compose up -d --no-deps --force-recreate api porteiro sentinela
   Escrever 'Atualizado.' 'Green'
 }
 

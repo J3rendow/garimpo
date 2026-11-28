@@ -11,6 +11,9 @@ services:
     devices: !reset []
     volumes: !override
       - ./config/firewall-sem-vpn.sh:/firewall/firewall-sem-vpn.sh:ro
+    # O DNS da rede de casa responde 0.0.0.0 para os sites de torrent. Com a
+    # VPN quem resolve é o gluetun (DoT); sem ela, a Cloudflare.
+    dns: ["1.1.1.1", "1.0.0.1"]
     healthcheck:
       test: ["CMD", "test", "-f", "/tmp/firewall-pronto"]
       interval: 3s

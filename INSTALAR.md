@@ -74,11 +74,18 @@ Para ela subir junto com o Windows:
 powershell -ExecutionPolicy Bypass -File ops\garimpo.ps1 iniciar-com-windows
 ```
 
-## 5. Fontes de busca (Prowlarr)
+## 5. Fontes de busca
 
-Abra <http://127.0.0.1:9696>, crie o usuário e a senha da tela, e em
-**Indexers → Add** escolha as fontes. Com a VPN ligada a maioria funciona; sem
-ela, o DNS de muitos provedores bloqueia os sites de torrent.
+Pelo app: **Estado → Fontes de busca e conexão do PC → Adicionar fonte**. O
+catálogo traz só fontes públicas (sem login); ao cadastrar, o PC testa a fonte
+antes de salvar. Na mesma tela dá para testar cada fonte, ligar, desligar e
+tirar, e ver se o PC alcança o Prowlarr, o FlareSolverr (que passa pela barreira
+anti-robô da Cloudflare, usada pelo 1337x) e a rede do torrent.
+
+Boas para começar: The Pirate Bay, 1337x, Knaben, TorrentsCSV, LimeTorrents,
+YTS (filmes), EZTV (séries) e Nyaa.si (anime).
+
+Também dá pelo próprio Prowlarr, em <http://127.0.0.1:9696> (**Indexers → Add**).
 
 ## 6. Celular
 
