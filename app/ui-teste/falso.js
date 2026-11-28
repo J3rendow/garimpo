@@ -98,13 +98,15 @@
       Channel,
       invoke: async (cmd, args) => {
         // ?naopareado na URL mostra a tela de pareamento.
-        if (cmd === 'configuracao') return new URLSearchParams(location.search).has('naopareado') ? null : { endereco: 'http://192.168.0.10:8798', aparelho: 'celular', tipo: 'hardware' };
+        if (cmd === 'configuracao') return new URLSearchParams(location.search).has('naopareado') ? null : { endereco: 'http://192.168.0.10:8798', aparelho: 'celular', tipo: 'hardware', reservas: ['http://meu-pc.tail0000.ts.net:8797'] };
         if (cmd === 'parear') throw new Error('pareamento falso: use o app de verdade');
         // ?semrede simula o celular sem Tailscale.
         if (cmd === 'sondar') { await espera(300); if (new URLSearchParams(location.search).has('semrede')) throw new Error('não alcancei o PC'); return true; }
         if (cmd === 'chamar') return chamar(args);
         if (cmd === 'buscar_ao_vivo') return buscar(args.rota, args.canal);
-        if (cmd === 'cancelar_busca' || cmd === 'esquecer') return null;
+        if (cmd === 'cancelar_busca' || cmd === 'esquecer' || cmd === 'lembrar_enderecos') return null;
+        if (cmd === 'reconectar') { await espera(500); return null; }
+        if (cmd === 'trocar_endereco') { await espera(300); if (!/ts\.net|192\.168|^100\./.test(args.endereco)) throw new Error('use o IP do PC na rede de casa (192.168...) ou o nome do Tailscale (.ts.net)'); return null; }
         throw new Error(`comando falso não implementado: ${cmd}`);
       },
     },

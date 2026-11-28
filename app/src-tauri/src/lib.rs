@@ -33,6 +33,27 @@ struct Config {
     aparelho: String,
     id: String,
     tipo: String,
+    /// Outros endereços do mesmo PC (o nome no Tailscale, o IP antigo de casa).
+    /// Quando o endereço atual não responde, o app tenta estes.
+    #[serde(default)]
+    reservas: Vec<String>,
+}
+
+impl Config {
+    fn guardar_reserva(&mut self, endereco: &str) -> bool {
+        if endereco == self.endereco || self.reservas.iter().any(|r| r == endereco) {
+            return false;
+        }
+        self.reservas.insert(0, endereco.to_string());
+        self.reservas.truncate(5);
+        true
+    }
+
+    fn usar(&mut self, endereco: String) {
+        let antigo = std::mem::replace(&mut self.endereco, endereco);
+        self.reservas.retain(|r| *r != self.endereco);
+        self.guardar_reserva(&antigo);
+    }
 }
 
 /// Onde a chave privada mora.
@@ -322,7 +343,7 @@ async fn resposta_json(r: reqwest::Response) -> Result<Value, String> {
 
 #[tauri::command]
 fn configuracao(st: State<'_, Estado>) -> Option<Value> {
-    st.cfg.lock().unwrap().as_ref().map(|c| json!({ "endereco": c.endereco, "aparelho": c.aparelho, "tipo": c.tipo }))
+    st.cfg.lock().unwrap().as_ref().map(|c| json!({ "endereco": c.endereco, "aparelho": c.aparelho, "tipo": c.tipo, "reservas": c.reservas }))
 }
 
 /// Diz se o endereço responde como o garimpo. Só toca em /saude, que é pública.
@@ -382,6 +403,7 @@ async fn parear(st: State<'_, Estado>, endereco: String, codigo: String) -> Resu
         aparelho: v["aparelho"].as_str().unwrap_or("celular").to_string(),
         id: v["id"].as_str().ok_or("resposta sem id do aparelho")?.to_string(),
         tipo: v["tipo"].as_str().unwrap_or(&tipo).to_string(),
+        reservas: Vec::new(),
     };
     salvar(&st.arquivo, Some(&cfg))?;
     let resposta = json!({ "endereco": base, "aparelho": cfg.aparelho, "tipo": cfg.tipo });
@@ -525,8 +547,62 @@ async fn trocar_endereco(st: State<'_, Estado>, endereco: String) -> Result<(), 
     }
     let mut guarda = st.cfg.lock().unwrap();
     let cfg = guarda.as_mut().ok_or("app não pareado")?;
-    cfg.endereco = base;
+    cfg.usar(base);
     salvar(&st.arquivo, Some(cfg))
+}
+
+/// Guarda os outros endereços que o PC informa (o nome no Tailscale), para
+/// usar quando o do Wi-Fi não responder. Só aceita endereço de casa ou da tailnet.
+#[tauri::command]
+fn lembrar_enderecos(st: State<'_, Estado>, lista: Vec<String>) -> Result<(), String> {
+    let mut guarda = st.cfg.lock().unwrap();
+    let cfg = guarda.as_mut().ok_or("app não pareado")?;
+    let mut mudou = false;
+    for e in lista.iter().take(4) {
+        if let Ok(base) = validar_endereco(e) {
+            mudou |= cfg.guardar_reserva(&base);
+        }
+    }
+    if mudou { salvar(&st.arquivo, Some(cfg)) } else { Ok(()) }
+}
+
+/// Responde como o garimpo?
+async fn e_o_garimpo(cliente: &reqwest::Client, base: &str) -> bool {
+    match cliente.get(format!("{base}/saude")).timeout(Duration::from_secs(4)).send().await {
+        Ok(r) => r.json::<Value>().await.is_ok_and(|v| v["servico"] == "garimpo"),
+        Err(_) => false,
+    }
+}
+
+/// O endereço atual não respondeu: tenta os guardados (primeiro o Tailscale,
+/// que já confere quem é o PC) e depois procura no Wi-Fi. Devolve o que passou a valer.
+#[tauri::command]
+async fn reconectar(st: State<'_, Estado>) -> Result<Option<String>, String> {
+    let (atual, mut candidatos) = {
+        let g = st.cfg.lock().unwrap();
+        let c = g.as_ref().ok_or("app não pareado")?;
+        (c.endereco.clone(), c.reservas.clone())
+    };
+    candidatos.sort_by_key(|c| !c.contains(".ts.net") && !c.contains("://100."));
+    for c in candidatos.iter().filter(|c| **c != atual) {
+        if e_o_garimpo(&st.http, c).await {
+            return usar_endereco(&st, c.clone()).map(Some);
+        }
+    }
+    if let Ok(achados) = descobrir().await {
+        if let Some(c) = achados.into_iter().find(|c| *c != atual) {
+            return usar_endereco(&st, c).map(Some);
+        }
+    }
+    Ok(None)
+}
+
+fn usar_endereco(st: &Estado, base: String) -> Result<String, String> {
+    let mut guarda = st.cfg.lock().unwrap();
+    let cfg = guarda.as_mut().ok_or("app não pareado")?;
+    cfg.usar(base.clone());
+    salvar(&st.arquivo, Some(cfg))?;
+    Ok(base)
 }
 
 /// Abre um arquivo da pasta final no app do celular que souber tocar o tipo
@@ -614,7 +690,9 @@ pub fn run() {
             enviar_torrent,
             abrir_arquivo,
             descobrir,
-            trocar_endereco
+            trocar_endereco,
+            lembrar_enderecos,
+            reconectar
         ])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o garimpo");
@@ -623,6 +701,18 @@ pub fn run() {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn troca_guarda_o_endereco_antigo() {
+        let mut c = Config { endereco: "http://192.168.3.134:8798".into(), aparelho: "c".into(), id: "1".into(), tipo: "t".into(), reservas: vec![] };
+        assert!(c.guardar_reserva("http://pc.tail0.ts.net:8797"));
+        assert!(!c.guardar_reserva("http://pc.tail0.ts.net:8797"));
+        c.usar("http://pc.tail0.ts.net:8797".into());
+        assert_eq!(c.endereco, "http://pc.tail0.ts.net:8797");
+        assert_eq!(c.reservas, vec!["http://192.168.3.134:8798".to_string()]);
+        let velho: Config = serde_json::from_str(r#"{"endereco":"http://192.168.3.134:8798","aparelho":"c","id":"1","tipo":"t"}"#).unwrap();
+        assert!(velho.reservas.is_empty());
+    }
 
     #[test]
     fn so_tailnet() {

@@ -44,6 +44,9 @@ pub struct Config {
     /// Aparelho novo entra sem código (escolha do Brendow: a rede é só dele).
     /// O app ainda cria a chave e assina cada pedido; só some o passo do código.
     pub pareamento_livre: bool,
+    /// Outros endereços do PC (ex.: o nome no Tailscale), que o app guarda para
+    /// quando o do Wi-Fi de casa não responder. Vem de ENDERECO_TAILNET no .env.
+    pub enderecos: Vec<String>,
 }
 
 fn var(k: &str, padrao: &str) -> String {
@@ -99,6 +102,13 @@ impl Config {
             indice_max: var("GARIMPO_INDICE_MAX", "2000000").parse::<i64>().unwrap_or(2_000_000).max(1_000),
             indice_novidades_horas: var("GARIMPO_INDICE_NOVIDADES_HORAS", "0").parse::<i64>().unwrap_or(0).max(0),
             pareamento_livre: matches!(var("GARIMPO_PAREAMENTO_LIVRE", "0").as_str(), "1" | "true" | "sim"),
+            enderecos: var("GARIMPO_ENDERECOS", "")
+                .split(',')
+                .map(str::trim)
+                .filter(|e| !e.is_empty() && e.len() < 256 && e.bytes().all(|b| b.is_ascii_alphanumeric() || b".:-[]".contains(&b)))
+                .take(4)
+                .map(String::from)
+                .collect(),
         })
     }
 }

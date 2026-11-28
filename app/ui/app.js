@@ -120,10 +120,15 @@ const etiqueta = ([classe, texto]) => el('span', { class: `etq ${classe}` }, tex
 
 // ---------------------------------------------------------------- selo de estado
 
-let ultimaProcura = 0;
+let ultimaProcura = 0, aprendeu = false;
 async function atualizarSelo() {
   try {
     const e = await api('GET', '/v1/estado');
+    // Em casa, o app aprende o nome do PC no Tailscale para usar quando sair do Wi-Fi.
+    if (!aprendeu && Array.isArray(e.enderecos)) {
+      aprendeu = true;
+      if (e.enderecos.length) invoke('lembrar_enderecos', { lista: e.enderecos }).catch(() => {});
+    }
     if (!e.guarda.liberado) {
       selo.className = 'selo selo-alerta';
       selo.textContent = `travado: ${e.guarda.motivo}`;
@@ -141,19 +146,53 @@ async function atualizarSelo() {
     return e;
   } catch (err) {
     if (err.status !== 401) {
-      selo.className = 'selo selo-erro'; selo.textContent = 'sem conexão com o PC';
-      // O roteador pode ter dado outro IP ao PC: procura de novo no Wi-Fi (no máximo 1 vez por minuto).
-      if (err.status === 0 && Date.now() - ultimaProcura > 60000) {
+      selo.className = 'selo selo-erro'; selo.textContent = 'sem conexão com o PC · toque aqui';
+      // Saiu de casa ou o roteador deu outro IP ao PC: tenta o Tailscale e depois
+      // procura no Wi-Fi (no máximo 1 vez a cada 30 s).
+      if (err.status === 0 && Date.now() - ultimaProcura > 30000) {
         ultimaProcura = Date.now();
+        selo.textContent = 'procurando o PC...';
         try {
-          const achados = await invoke('descobrir');
-          if (achados.length) { await invoke('trocar_endereco', { endereco: achados[0] }); return atualizarSelo(); }
+          if (await invoke('reconectar')) return atualizarSelo();
         } catch (e) { /* segue sem conexão */ }
+        selo.textContent = 'sem conexão com o PC · toque aqui';
       }
     }
     return null;
   }
 }
+
+// Toque no selo: mostra e troca o endereço do PC (fora de casa, o nome no Tailscale).
+async function abrirEndereco() {
+  const cfg = await invoke('configuracao');
+  if (!cfg || !camada.hidden) return;
+  camada.hidden = false;
+  window.scrollTo(0, 0);
+  const fechar = () => { camada.hidden = true; trocar(camada); atualizarSelo(); };
+  const campo = el('input', { class: 'cheio', value: '', placeholder: 'nome-do-pc.xxxx.ts.net:8797', autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false' });
+  const msg = el('div', { class: 'pequeno', style: 'margin:6px 2px 0' });
+  const usar = async (end) => {
+    msg.className = 'pequeno'; msg.textContent = 'Testando...';
+    try { await invoke('trocar_endereco', { endereco: end }); msg.className = 'pequeno sobe'; msg.textContent = 'Pronto, usando este endereço.'; setTimeout(fechar, 800); }
+    catch (e) { msg.className = 'aviso aviso-revisao'; msg.textContent = String(e); }
+  };
+  const reservas = (cfg.reservas || []).map(r => el('button', { class: 'botao secundario', style: 'margin-top:6px', onclick: () => usar(r) }, `Usar ${r.replace(/^https?:\/\//, '')}`));
+  trocar(camada,
+    el('div', { class: 'cabeca-camada' }, el('button', { class: 'voltar', onclick: fechar }, '‹ Voltar')),
+    el('h2', { style: 'margin:4px 0 8px' }, 'Endereço do PC'),
+    el('div', { class: 'pequeno' }, `Agora: ${cfg.endereco.replace(/^https?:\/\//, '')}`),
+    el('div', { class: 'pequeno', style: 'margin:8px 0' }, 'Fora de casa, ligue o Tailscale no celular e use o nome do PC no Tailscale. Em casa o app acha o PC sozinho.'),
+    ...reservas,
+    el('div', { style: 'margin-top:12px' }, campo),
+    el('button', { class: 'botao', style: 'margin-top:8px', onclick: () => campo.value.trim() && usar(campo.value.trim()) }, 'Testar e usar'),
+    el('button', { class: 'botao secundario', style: 'margin-top:8px', onclick: async () => {
+      msg.className = 'pequeno'; msg.textContent = 'Procurando...';
+      try { const r = await invoke('reconectar'); if (r) { msg.className = 'pequeno sobe'; msg.textContent = `Achei: ${r.replace(/^https?:\/\//, '')}`; setTimeout(fechar, 800); } else { msg.className = 'aviso aviso-revisao'; msg.textContent = 'Não achei o PC. Fora de casa, confira se o Tailscale está ligado.'; } }
+      catch (e) { msg.className = 'aviso aviso-revisao'; msg.textContent = String(e); }
+    } }, 'Procurar de novo'),
+    msg);
+}
+selo.addEventListener('click', () => { if (!abas.hidden) abrirEndereco(); });
 
 // ---------------------------------------------------------------- pareamento
 

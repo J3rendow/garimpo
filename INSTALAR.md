@@ -103,9 +103,12 @@ administrador):
 New-NetFirewallRule -DisplayName "Garimpo (Wi-Fi de casa)" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8798 -Profile Private,Public
 ```
 
-Fora de casa: instale o Tailscale no PC e no celular, rode
-`garimpo.ps1 expor` e, no app, use o nome do PC no Tailscale
-(`nome-do-pc.xxxx.ts.net:8797`).
+Fora de casa: instale o Tailscale no PC e no celular e rode `garimpo.ps1 expor`
+no PC. Ele publica a API só na sua tailnet e grava o nome do PC no `.env`
+(`ENDERECO_TAILNET`). Da próxima vez que o app abrir em casa, ele aprende esse
+nome e, quando o Wi-Fi de casa não responder, troca sozinho para o Tailscale.
+Se ainda não aprendeu, toque no selo do topo ("sem conexão com o PC") e digite
+`nome-do-pc.xxxx.ts.net:8797`.
 
 ## Uso do dia a dia
 

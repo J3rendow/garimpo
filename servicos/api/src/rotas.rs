@@ -141,6 +141,7 @@ pub async fn estado(State(st): State<Estado>) -> Resposta {
         })),
         "indexadores": indexadores,
         "sentinela": sentinela,
+        "enderecos": st.cfg.enderecos,
     })))
 }
 

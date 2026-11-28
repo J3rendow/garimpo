@@ -212,6 +212,8 @@ services:
       GARIMPO_INDICE_NOVIDADES_HORAS: ${INDICE_NOVIDADES_HORAS:-0}
       # 1 = celular novo entra sem código (a rede é só do Brendow). 0 = pede código.
       GARIMPO_PAREAMENTO_LIVRE: ${PAREAMENTO_LIVRE:-0}
+      # Nome do PC no Tailscale: o app guarda e usa fora de casa (o garimpo.ps1 expor preenche).
+      GARIMPO_ENDERECOS: ${ENDERECO_TAILNET:-}
       RUST_LOG: info,tower_http=warn
     secrets: [qbit_senha, prowlarr_chave, sonda_chave]
     volumes:
