@@ -14,8 +14,7 @@ esperando o Docker baixar e compilar.
 | Uma pasta num HD com espaço (ex.: `D:\Garimpo`) | Onde cai o que passou pela verificação |
 | Celular Android no mesmo Wi-Fi do PC | O app |
 
-O repositório é privado: peça ao dono para te adicionar como colaborador no
-GitHub antes de clonar.
+O repositório é público: dá para clonar e fazer fork sem convite.
 
 ## 1. Baixar e preparar
 
