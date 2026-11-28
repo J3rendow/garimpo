@@ -20,7 +20,7 @@ GitHub antes de clonar.
 ## 1. Baixar e preparar
 
 ```powershell
-git clone https://github.com/<dono>/garimpo.git C:\garimpo
+git clone https://github.com/J3rendow/garimpo.git C:\garimpo
 cd C:\garimpo
 powershell -ExecutionPolicy Bypass -File ops\garimpo.ps1 instalar
 ```
