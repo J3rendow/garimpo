@@ -548,11 +548,16 @@ function Expor {
   if ($LASTEXITCODE -ne 0) { throw 'tailscale serve falhou' }
   & tailscale serve status
   # O app aprende este nome em casa e passa a usa-lo sozinho quando sai do Wi-Fi.
-  $nome = (& tailscale status --json | ConvertFrom-Json).Self.DNSName.TrimEnd('.')
+  # Nome e IP: o nome so resolve com o DNS do Tailscale ligado no celular; o IP sempre.
+  $eu = (& tailscale status --json | ConvertFrom-Json).Self
+  $nome = $eu.DNSName.TrimEnd('.')
+  $ip4 = @($eu.TailscaleIPs | Where-Object { $_ -match '^\d+\.\d+\.\d+\.\d+$' })[0]
   if ($nome) {
     $envF = Join-Path $Raiz '.env'
     $linhas = @(Get-Content $envF -Encoding UTF8 | Where-Object { $_ -notmatch '^ENDERECO_TAILNET=' })
-    $linhas += "ENDERECO_TAILNET=$($nome):$p"
+    $valor = "$($nome):$p"
+    if ($ip4) { $valor += ",$($ip4):$p" }
+    $linhas += "ENDERECO_TAILNET=$valor"
     Gravar-Utf8 $envF (($linhas -join "`n") + "`n")
     Rodar-Compose up -d --no-deps --force-recreate api porteiro | Out-Null
     Escrever "O app vai usar $($nome):$p fora de casa." 'Green'
