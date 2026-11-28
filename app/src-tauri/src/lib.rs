@@ -583,6 +583,15 @@ async fn reconectar(st: State<'_, Estado>) -> Result<Option<String>, String> {
         let c = g.as_ref().ok_or("app não pareado")?;
         (c.endereco.clone(), c.reservas.clone())
     };
+    // Endereços que vêm de fábrica no APK (GARIMPO_ENDERECOS_FIXOS na hora de compilar),
+    // como o cli-bootstrap faz: o APK pessoal já sai sabendo o PC no Tailscale.
+    for f in option_env!("GARIMPO_ENDERECOS_FIXOS").unwrap_or("").split(',') {
+        if let Ok(base) = validar_endereco(f) {
+            if !candidatos.contains(&base) {
+                candidatos.push(base);
+            }
+        }
+    }
     candidatos.sort_by_key(|c| !c.contains(".ts.net") && !c.contains("://100."));
     for c in candidatos.iter().filter(|c| **c != atual) {
         if e_o_garimpo(&st.http, c).await {

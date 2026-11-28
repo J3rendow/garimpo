@@ -468,7 +468,7 @@ function iniciarBusca() {
   canal.onmessage = (ev) => { if (seq === buscaSeq) tratarEvento(ev); };
   invoke('buscar_ao_vivo', { rota: `/v1/busca/ao-vivo?${p}`, canal })
     .then(() => { if (seq === buscaSeq && busca.fase !== 'pronto') { busca.fase = 'pronto'; agendarDesenho(); } })
-    .catch((e) => { if (seq === buscaSeq) { busca.erro = String(e); busca.fase = 'pronto'; agendarDesenho(); } });
+    .catch((e) => { if (seq === buscaSeq) { busca.erro = String(e); busca.fase = 'pronto'; agendarDesenho(); ultimaProcura = 0; atualizarSelo(); } });
 }
 
 function tratarEvento(ev) {

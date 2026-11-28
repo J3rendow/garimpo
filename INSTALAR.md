@@ -110,6 +110,10 @@ nome e, quando o Wi-Fi de casa não responder, troca sozinho para o Tailscale.
 Se ainda não aprendeu, toque no selo do topo ("sem conexão com o PC") e digite
 `nome-do-pc.xxxx.ts.net:8797`.
 
+Para o APK já sair sabendo o PC (como o cli-bootstrap), compile com
+`GARIMPO_ENDERECOS_FIXOS=http://nome-do-pc.xxxx.ts.net:8797,http://100.x.y.z:8797`
+no ambiente. O endereço fica só no binário, fora do código.
+
 ## Uso do dia a dia
 
 | Comando (`ops\garimpo.ps1 ...`) | O que faz |
